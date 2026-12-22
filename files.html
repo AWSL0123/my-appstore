@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>文件下载</title>
+<style>
+  body{margin:0;background:#000000;color:#e8eaf0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:22px 18px 14px;background:#000000;border-bottom:1px solid #2b2f3a}
+  h1{margin:0;font-size:22px;color:#e8eaf0}
+  .sub{color:#9ca3af;font-size:13px;margin-top:6px}
+  #list{padding:14px}
+  .item{display:flex;gap:12px;align-items:center;background:#111111;border:1px solid #2b2f3a;border-radius:14px;padding:14px;margin-bottom:12px}
+  .ico{width:44px;height:44px;border-radius:10px;background:#7b7ff5;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+  .info{flex:1;min-width:0}
+  .name{font-size:15px;font-weight:600;word-break:break-all;color:#e8eaf0}
+  .meta{color:#9ca3af;font-size:12px;margin-top:4px}
+  .btn{background:#7b7ff5;color:#fff;border:none;border-radius:10px;padding:9px 16px;font-size:14px;font-weight:600;flex:none}
+  .btn:active{opacity:.7}
+  #ptr{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:13px;background:transparent;pointer-events:none;z-index:99;transform:translateY(-44px);-webkit-transform:translateY(-44px);transition:transform .15s;-webkit-transition:-webkit-transform .15s}
+</style>
+</head>
+<body>
+<div id="ptr"></div>
+<header>
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <h1>文件下载</h1>
+    <div style="display:flex">
+      <a href="javascript:location.reload()" style="text-decoration:none;color:#a5a8ff;font-size:14px;font-weight:600;padding:8px 12px;border:1px solid #a5a8ff;border-radius:10px">↻ 刷新</a>
+      <a href="store.html" style="text-decoration:none;color:#a5a8ff;font-size:14px;font-weight:600;padding:8px 12px;border:1px solid #a5a8ff;border-radius:10px;margin-left:8px">← 应用</a>
+    </div>
+  </div>
+  <div class="sub" id="sub">文件列表</div>
+</header>
+<div id="list"></div>
+<script>
+var FILES_BASE='https://my-appstore-ikun2026.surge.sh/files/';
+var FILES=[
+  {name:'最新方控.prj.xml', file:'最新方控.prj.xml', desc:'Tasker 方控工程文件', size:'16 KB'}
+];
+var list=document.getElementById('list'),sub=document.getElementById('sub');
+function setBtn(id,text){var b=document.getElementById(id);if(b)b.textContent=text;}
+sub.textContent='共 '+FILES.length+' 个文件 · 点击下载';
+var html='';
+for(var i=0;i<FILES.length;i++){
+  var f=FILES[i];
+  var url=FILES_BASE+encodeURIComponent(f.file);
+  var bid='filedl_'+i;
+  var dl=(typeof Store!=='undefined'&&Store.download)
+    ? 'Store.download(\''+url+'\',\''+f.file+'\',\''+bid+'\')'
+    : 'window.open(\''+url+'\')';
+  html+='<div class="item"><div class="ico">📄</div>'+
+    '<div class="info"><div class="name">'+f.name+'</div>'+
+    '<div class="meta">'+f.desc+' · '+f.size+'</div></div>'+
+    '<button id="'+bid+'" class="btn" onclick="'+dl+'">下载</button></div>';
+}
+list.innerHTML=html;
+
+// 下拉刷新（兼容旧版 WebView）
+var ptr=document.getElementById('ptr');
+var ptrStartY=0,ptrPulling=false,ptrDist=0,ptrTH=70;
+function pageTop(){return window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0;}
+function ptrHide(){
+  ptr.style.transform='translateY(-44px)';
+  ptr.style.webkitTransform='translateY(-44px)';
+}
+document.addEventListener('touchstart',function(e){
+  if(e.touches.length!==1)return;
+  if(pageTop()>0)return;
+  ptrStartY=e.touches[0].pageY;
+  ptrPulling=true;
+  ptrDist=0;
+},false);
+document.addEventListener('touchmove',function(e){
+  if(!ptrPulling)return;
+  var dy=e.touches[0].pageY-ptrStartY;
+  if(dy<=0){ptrDist=0;ptrHide();return;}
+  ptrDist=dy*0.5;
+  var show=Math.min(ptrDist,44);
+  ptr.style.transform='translateY('+(show-44)+'px)';
+  ptr.style.webkitTransform='translateY('+(show-44)+'px)';
+  ptr.textContent=ptrDist>=ptrTH?'松开刷新':'下拉刷新';
+  if(e.preventDefault)e.preventDefault();
+},false);
+document.addEventListener('touchend',function(e){
+  if(!ptrPulling)return;
+  ptrPulling=false;
+  if(ptrDist>=ptrTH){
+    ptr.textContent='正在刷新…';
+    ptr.style.transform='translateY(0)';
+    ptr.style.webkitTransform='translateY(0)';
+    setTimeout(function(){location.reload();},300);
+  }else{
+    ptrHide();
+  }
+},false);
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CS75PLUS</title>
+<style>
+  :root{--bg:#000000;--card:#111111;--accent:#7b7ff5;--text:#e8eaf0;--sub:#9ca3af;--line:#2b2f3a}
+  @media(prefers-color-scheme:dark){:root{--bg:#000000;--card:#111111;--accent:#7b7ff5;--text:#e8eaf0;--sub:#9ca3af;--line:#2b2f3a}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:22px 18px 14px;background:#000000;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:22px}
+  .sub{color:var(--sub);font-size:13px;margin-top:6px}
+  #list{padding:14px}
+  .app{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .app img{width:52px;height:52px;border-radius:12px;background:var(--line);object-fit:cover;flex:none;margin-right:12px}
+  .info{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .desc{color:var(--sub);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ver{color:var(--sub);font-size:12px;margin-top:5px}
+  .acts{display:flex;flex-direction:row;flex:none}
+  .acts .btn{margin-left:6px}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;text-decoration:none;flex:none;min-width:56px}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  .btn:active{opacity:.7}
+  .empty{text-align:center;color:var(--sub);padding:70px 20px;line-height:1.8}
+  .empty .big{font-size:44px;margin-bottom:12px}
+  .err{color:#ef4444}
+  .foot{text-align:center;color:var(--sub);font-size:11px;padding:18px;line-height:1.7}
+  #ptr{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;background:transparent;pointer-events:none;z-index:99;transform:translateY(-44px);-webkit-transform:translateY(-44px);transition:transform .15s;-webkit-transition:-webkit-transform .15s}
+</style>
+</head>
+<body>
+<div id="ptr"></div>
+<header>
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <h1>CS75PLUS</h1>
+    <div style="display:flex">
+      <a href="javascript:refresh()" style="text-decoration:none;color:var(--accent);font-size:14px;font-weight:600;padding:8px 12px;border:1px solid var(--accent);border-radius:10px">↻ 刷新</a>
+      <a href="files.html" style="text-decoration:none;color:var(--accent);font-size:14px;font-weight:600;padding:8px 12px;border:1px solid var(--accent);border-radius:10px;margin-left:8px">📄 文件</a>
+    </div>
+  </div>
+  <div class="sub" id="sub">正在加载应用列表…</div>
+</header>
+<div id="list"></div>
+<div class="foot" id="foot"></div>
+<script>
+var REPO='https://my-appstore-ikun2026.surge.sh/repo/';
+var DOWNLOAD_ONLY=[];
+var list=document.getElementById('list'),sub=document.getElementById('sub');
+function setBtn(id,text){var b=document.getElementById(id);if(b)b.textContent=text;}
+function esc(s){
+  s=(s==null?'':String(s));
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function installed(){
+  try{
+    if(typeof Store!=='undefined'&&Store.installedVersions){
+      return JSON.parse(Store.installedVersions());
+    }
+  }catch(e){}
+  return {};
+}
+function fail(){
+  sub.textContent='加载失败';
+  list.innerHTML='<div class="empty err">无法连接仓库，请检查网络<br>'+REPO+'</div>';
+}
+function render(d){
+  var packages=d.packages||{};
+  var arr=d.apps||[];
+  var inst=installed();
+  if(!arr.length){
+    sub.textContent='当前还没有应用';
+    list.innerHTML='<div class="empty"><div class="big">📦</div>商店已就绪<br>把 APK 交给 DSH 上传后，应用就会出现在这里</div>';
+    return;
+  }
+  var html='',count=0;
+  for(var i=0;i<arr.length;i++){
+    var a=arr[i];
+    var pkg=a.packageName||a.id;
+    var vers=packages[pkg]||[];
+    if(!vers.length) continue;
+    var v=vers[0]||{};
+    var iconName=a.icon||(pkg+'.png');
+    var icon=REPO+'icons/'+iconName;
+    var url=v.apkName?REPO+v.apkName:'';
+    var fname=url?url.split('/').pop():'';
+    var onlyDl=DOWNLOAD_ONLY.indexOf(pkg)>=0;
+    var hasIns=inst[pkg]!==undefined;
+    var hasUpd=hasIns&&v.versionCode&&inst[pkg]<v.versionCode;
+    var size=v.size?(v.size>=1048576?(v.size/1048576).toFixed(1)+' MB':(v.size/1024).toFixed(0)+' KB'):'';
+    var bidDl='dl_'+pkg,bidIns='ins_'+pkg;
+    var actions='';
+    if(url){
+      actions='<div class="acts"><button id="'+bidDl+'" class="btn ghost" onclick="Store.download(\''+url+'\',\''+fname+'\',\''+bidDl+'\')">下载</button>';
+      if(!onlyDl){
+        actions+='<button id="'+bidIns+'" class="btn" onclick="Store.install(\''+url+'\',\''+fname+'\',\''+pkg+'\',\''+bidIns+'\')">'+(hasUpd?'更新':'安装')+'</button>';
+      }
+      actions+='</div>';
+    }
+    html+='<div class="app"><img src="'+icon+'" onerror="this.style.visibility=\'hidden\'">'+
+      '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+
+      '<div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
+    count++;
+  }
+  if(!html){
+    sub.textContent='当前还没有应用';
+    list.innerHTML='<div class="empty"><div class="big">📦</div>商店已就绪<br>把 APK 交给 DSH 上传后，应用就会出现在这里</div>';
+    return;
+  }
+  sub.textContent='共 '+count+' 个应用';
+  list.innerHTML=html;
+}
+function go(done){
+  var xhr=new XMLHttpRequest();
+  xhr.open('GET',REPO+'index-v1.json?t='+new Date().getTime(),true);
+  xhr.timeout=15000;
+  xhr.onreadystatechange=function(){
+    if(xhr.readyState!==4)return;
+    if(xhr.status>=200&&xhr.status<300){
+      try{render(JSON.parse(xhr.responseText));}catch(e){fail();}
+    }else{
+      fail();
+    }
+    if(done)done();
+  };
+  xhr.ontimeout=function(){fail();if(done)done();};
+  xhr.onerror=function(){fail();if(done)done();};
+  try{xhr.send();}catch(e){fail();if(done)done();}
+}
+// 统一的刷新：按钮和下拉都调用它
+function refresh(done){
+  sub.textContent='正在刷新…';
+  go(done);
+}
+go();
+
+// 下拉刷新（兼容旧版 WebView）
+var ptr=document.getElementById('ptr');
+var ptrStartY=0,ptrPulling=false,ptrDist=0,ptrTH=70;
+function pageTop(){return window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0;}
+function ptrHide(){
+  ptr.style.transform='translateY(-44px)';
+  ptr.style.webkitTransform='translateY(-44px)';
+}
+document.addEventListener('touchstart',function(e){
+  if(e.touches.length!==1)return;
+  if(pageTop()>0)return;
+  ptrStartY=e.touches[0].pageY;
+  ptrPulling=true;
+  ptrDist=0;
+},false);
+document.addEventListener('touchmove',function(e){
+  if(!ptrPulling)return;
+  var dy=e.touches[0].pageY-ptrStartY;
+  if(dy<=0){ptrDist=0;ptrHide();return;}
+  ptrDist=dy*0.5;
+  var show=Math.min(ptrDist,44);
+  ptr.style.transform='translateY('+(show-44)+'px)';
+  ptr.style.webkitTransform='translateY('+(show-44)+'px)';
+  ptr.textContent=ptrDist>=ptrTH?'松开刷新':'下拉刷新';
+  if(e.preventDefault)e.preventDefault();
+},false);
+document.addEventListener('touchend',function(e){
+  if(!ptrPulling)return;
+  ptrPulling=false;
+  if(ptrDist>=ptrTH){
+    ptr.textContent='正在刷新…';
+    ptr.style.transform='translateY(0)';
+    ptr.style.webkitTransform='translateY(0)';
+    refresh(function(){
+      ptr.textContent='已刷新';
+      setTimeout(ptrHide,600);
+    });
+  }else{
+    ptrHide();
+  }
+},false);
+</script>
+</body>
+</html>

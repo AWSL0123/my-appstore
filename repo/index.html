@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>我的应用商店</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--accent:#4f46e5;--text:#1f2430;--sub:#6b7280;--line:#e5e7eb}
+  @media(prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1c1f27;--accent:#818cf8;--text:#e8eaf0;--sub:#9ca3af;--line:#2b2f3a}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:22px 18px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:22px}
+  .sub{color:var(--sub);font-size:13px;margin-top:6px}
+  #list{padding:14px;display:flex;flex-direction:column;gap:12px}
+  .app{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .app img{width:52px;height:52px;border-radius:12px;background:var(--line);object-fit:cover;flex:none}
+  .info{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .desc{color:var(--sub);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ver{color:var(--sub);font-size:12px;margin-top:5px}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:9px 16px;font-size:14px;font-weight:600;text-decoration:none;flex:none}
+  .btn:active{opacity:.8}
+  .empty{text-align:center;color:var(--sub);padding:70px 20px;line-height:1.8}
+  .empty .big{font-size:44px;margin-bottom:12px}
+  .err{color:#ef4444}
+  .foot{text-align:center;color:var(--sub);font-size:11px;padding:18px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1>我的应用商店</h1>
+  <div class="sub" id="sub">正在加载应用列表…</div>
+</header>
+<div id="list"></div>
+<div class="foot" id="foot"></div>
+<script>
+const REPO='https://my-appstore-ikun2026.surge.sh/repo/';
+const list=document.getElementById('list'),sub=document.getElementById('sub');
+function showApps(pkgs,apps){
+  const ver={};(pkgs||[]).forEach(p=>{ver[p.packageName]=p.versionName});
+  const arr=(apps||[]).map(a=>({
+    name:a.name||a.packageName,
+    pkg:a.packageName,
+    desc:(a.summary||a.description||'').replace(/\s+/g,' ').slice(0,60),
+    v:ver[a.packageName]||a.versions?.[0]?.versionName||'',
+    apk:a.versions?.[0]?.file||''
+  }));
+  if(!arr.length){
+    sub.textContent='当前还没有应用';
+    list.innerHTML='<div class="empty"><div class="big">📦</div>商店已就绪<br>把 APK 交给 DSH 上传后，应用就会出现在这里</div>';
+    return;
+  }
+  sub.textContent='共 '+arr.length+' 个应用 · 点击下载安装';
+  list.innerHTML=arr.map(a=>{
+    const icon=REPO+'icons/'+a.pkg+'.png';
+    const url=a.apk?REPO+'/'+a.apk:REPO+'/'+a.pkg+'_'+a.v+'.apk';
+    return '<div class="app"><img src="'+icon+'" onerror="this.style.visibility=\'hidden\'">'+
+      '<div class="info"><div class="name">'+a.name+'</div><div class="desc">'+a.desc+'</div>'+
+      '<div class="ver">版本 '+a.v+'</div></div><a class="btn" href="'+url+'">安装</a></div>';
+  }).join('');
+}
+function parseJson(z,cb){
+  // 支持 index-v1.json（浏览器直接可读）
+  fetch(REPO+'index-v1.json?t='+Date.now()).then(r=>r.json()).then(d=>{
+    showApps(d.apps?d.apps.map(a=>({...a,versions:[]})):[],[]);
+  }).catch(()=>cb&&cb());
+}
+fetch(REPO+'index-v1.json?t='+Date.now())
+  .then(r=>{if(!r.ok)throw 0;return r.json()})
+  .then(d=>{
+    // v1.json: apps 是数组，packages 是对象
+    const pkgs=[];
+    Object.keys(d.packages||{}).forEach(k=>{
+      const v=d.packages[k][0]||{};
+      pkgs.push({packageName:k,versionName:v.versionName,apkName:v.apkName});
+    });
+    const apps=(d.apps||[]).map(a=>({
+      name:a.name,pkg:a.packageName||a.id,summary:a.summary||a.description,
+      versions:(d.packages[a.packageName||a.id]||[]).map(v=>({versionName:v.versionName,file:v.apkName}))
+    }));
+    if(!apps.length && !pkgs.length){
+      sub.textContent='当前还没有应用';
+      list.innerHTML='<div class="empty"><div class="big">📦</div>商店已就绪<br>把 APK 交给 DSH 上传后，应用就会出现在这里</div>';
+      return;
+    }
+    sub.textContent='共 '+apps.length+' 个应用 · 点击下载安装';
+    list.innerHTML=apps.map(a=>{
+      const v=a.versions[0]||{};
+      const icon=REPO+'icons/'+a.pkg+'.png';
+      const url=v.file?REPO+v.file:'';
+      return '<div class="app"><img src="'+icon+'" onerror="this.style.visibility=\'hidden\'">'+
+        '<div class="info"><div class="name">'+a.name+'</div><div class="desc">'+(a.summary||'')+'</div>'+
+        '<div class="ver">版本 '+(v.versionName||'')+'</div></div>'+
+        (url?'<a class="btn" href="'+url+'">安装</a>':'')+'</div>';
+    }).join('');
+  })
+  .catch(e=>{
+    sub.textContent='加载失败';
+    list.innerHTML='<div class="empty err">无法连接仓库，请检查网络<br>'+REPO+'</div>';
+  });
+</script>
+</body>
+</html>
