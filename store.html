@@ -95,6 +95,7 @@ function render(d){
     var ic=vers[0]||{};
     var iconName=a.icon||(pkg+'.png');
     var icon=REPO_CDN+'icons/'+iconName;
+    var iconFallback=REPO+'icons/'+iconName;
     var onlyDl=DOWNLOAD_ONLY.indexOf(pkg)>=0;
     var hasIns=inst[pkg]!==undefined;
     var hasUpd=hasIns&&ic.versionCode&&inst[pkg]<ic.versionCode;
@@ -116,7 +117,7 @@ function render(d){
       }
       rows+='<div class="vrow"><div class="vinfo"><div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
     }
-    html+='<div class="app"><img src="'+icon+'" onerror="this.style.visibility=\'hidden\'">'+
+    html+='<div class="app"><img src="'+icon+'" data-fb="'+iconFallback+'" onerror="if(this.getAttribute(\'data-fb\')){this.src=this.getAttribute(\'data-fb\');this.removeAttribute(\'data-fb\');}else{this.style.visibility=\'hidden\';}">'+
       '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+rows+'</div></div>';
     count++;
   }
