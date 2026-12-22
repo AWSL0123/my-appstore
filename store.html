@@ -145,7 +145,9 @@ function go(done){
 // 统一的刷新：按钮和下拉都调用它
 function refresh(done){
   sub.textContent='正在刷新…';
-  go(done);
+  // 重新加载整个页面（带时间戳防缓存），让最新的网页和脚本生效
+  var u=location.href.split('?')[0]+'?r='+new Date().getTime();
+  location.href=u;
 }
 go();
 
@@ -182,10 +184,7 @@ document.addEventListener('touchend',function(e){
     ptr.textContent='正在刷新…';
     ptr.style.transform='translateY(0)';
     ptr.style.webkitTransform='translateY(0)';
-    refresh(function(){
-      ptr.textContent='已刷新';
-      setTimeout(ptrHide,600);
-    });
+    refresh();
   }else{
     ptrHide();
   }
