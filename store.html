@@ -98,10 +98,11 @@ function render(d){
     var iconFallback=REPO+'icons/'+iconName;
     var onlyDl=DOWNLOAD_ONLY.indexOf(pkg)>=0;
     var hasIns=inst[pkg]!==undefined;
-    // 每个版本单独一张卡片
+    var hasUpd=hasIns&&ic.versionCode&&inst[pkg]<ic.versionCode;
+    // 同一应用多个版本，放在同一张卡片里逐行显示
+    var rows='';
     for(var j=0;j<vers.length;j++){
       var v=vers[j];
-      var hasUpd=hasIns&&v.versionCode&&inst[pkg]<v.versionCode;
       var url=v.apkName?REPO_CDN+v.apkName:'';
       var fname=RENAME[pkg]?RENAME[pkg]:(url?url.split('/').pop():'');
       var size=v.size?(v.size>=1048576?(v.size/1048576).toFixed(1)+' MB':(v.size/1024).toFixed(0)+' KB'):'';
@@ -110,15 +111,15 @@ function render(d){
       if(url){
         actions='<div class="acts"><button id="'+bidDl+'" class="btn ghost" onclick="Store.download(\''+url+'\',\''+fname+'\',\''+bidDl+'\')">下载</button>';
         if(!onlyDl){
-          actions+='<button id="'+bidIns+'" class="btn" onclick="Store.install(\''+url+'\',\''+fname+'\',\''+pkg+'\',\''+bidIns+'\')">'+(hasUpd?'更新':'安装')+'</button>';
+          actions+='<button id="'+bidIns+'" class="btn" onclick="Store.install(\''+url+'\',\''+fname+'\',\''+pkg+'\',\''+bidIns+'\')">'+(hasUpd&&j===0?'更新':'安装')+'</button>';
         }
         actions+='</div>';
       }
-      html+='<div class="app"><img src="'+icon+'" data-fb="'+iconFallback+'" onerror="if(this.getAttribute(\'data-fb\')){this.src=this.getAttribute(\'data-fb\');this.removeAttribute(\'data-fb\');}else{this.style.visibility=\'hidden\';}">'+
-        '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+
-        '<div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
-      count++;
+      rows+='<div class="vrow"><div class="vinfo"><div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
     }
+    html+='<div class="app"><img src="'+icon+'" data-fb="'+iconFallback+'" onerror="if(this.getAttribute(\'data-fb\')){this.src=this.getAttribute(\'data-fb\');this.removeAttribute(\'data-fb\');}else{this.style.visibility=\'hidden\';}">'+
+      '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+rows+'</div></div>';
+    count++;
   }
   if(!html){
     sub.textContent='当前还没有应用';
