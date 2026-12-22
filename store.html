@@ -21,6 +21,9 @@
   .ver{color:var(--sub);font-size:12px;margin-top:5px}
   .acts{display:flex;flex-direction:row;flex:none}
   .acts .btn{margin-left:6px}
+  .vrow{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+  .vinfo{flex:1;min-width:0}
+  .ver{color:var(--sub);font-size:12px;margin-top:0}
   .btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;text-decoration:none;flex:none;min-width:56px}
   .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
   .btn:active{opacity:.7}
@@ -81,27 +84,32 @@ function render(d){
     var pkg=a.packageName||a.id;
     var vers=packages[pkg]||[];
     if(!vers.length) continue;
-    var v=vers[0]||{};
+    var ic=vers[0]||{};
     var iconName=a.icon||(pkg+'.png');
     var icon=REPO+'icons/'+iconName;
-    var url=v.apkName?REPO+v.apkName:'';
-    var fname=url?url.split('/').pop():'';
     var onlyDl=DOWNLOAD_ONLY.indexOf(pkg)>=0;
     var hasIns=inst[pkg]!==undefined;
-    var hasUpd=hasIns&&v.versionCode&&inst[pkg]<v.versionCode;
-    var size=v.size?(v.size>=1048576?(v.size/1048576).toFixed(1)+' MB':(v.size/1024).toFixed(0)+' KB'):'';
-    var bidDl='dl_'+pkg,bidIns='ins_'+pkg;
-    var actions='';
-    if(url){
-      actions='<div class="acts"><button id="'+bidDl+'" class="btn ghost" onclick="Store.download(\''+url+'\',\''+fname+'\',\''+bidDl+'\')">下载</button>';
-      if(!onlyDl){
-        actions+='<button id="'+bidIns+'" class="btn" onclick="Store.install(\''+url+'\',\''+fname+'\',\''+pkg+'\',\''+bidIns+'\')">'+(hasUpd?'更新':'安装')+'</button>';
+    var hasUpd=hasIns&&ic.versionCode&&inst[pkg]<ic.versionCode;
+    // 同一应用可能有多个版本，逐个显示
+    var rows='';
+    for(var j=0;j<vers.length;j++){
+      var v=vers[j];
+      var url=v.apkName?REPO+v.apkName:'';
+      var fname=url?url.split('/').pop():'';
+      var size=v.size?(v.size>=1048576?(v.size/1048576).toFixed(1)+' MB':(v.size/1024).toFixed(0)+' KB'):'';
+      var bidDl='dl_'+pkg+'_'+v.versionCode,bidIns='ins_'+pkg+'_'+v.versionCode;
+      var actions='';
+      if(url){
+        actions='<div class="acts"><button id="'+bidDl+'" class="btn ghost" onclick="Store.download(\''+url+'\',\''+fname+'\',\''+bidDl+'\')">下载</button>';
+        if(!onlyDl){
+          actions+='<button id="'+bidIns+'" class="btn" onclick="Store.install(\''+url+'\',\''+fname+'\',\''+pkg+'\',\''+bidIns+'\')">'+(hasUpd&&j===0?'更新':'安装')+'</button>';
+        }
+        actions+='</div>';
       }
-      actions+='</div>';
+      rows+='<div class="vrow"><div class="vinfo"><div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
     }
     html+='<div class="app"><img src="'+icon+'" onerror="this.style.visibility=\'hidden\'">'+
-      '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+
-      '<div class="ver">版本 '+esc(v.versionName||'')+(size?' · '+size:'')+'</div></div>'+actions+'</div>';
+      '<div class="info"><div class="name">'+esc(a.name||pkg)+(hasUpd?' <span style="color:#f59e0b;font-size:12px">可更新</span>':'')+'</div><div class="desc">'+esc(a.summary||'')+'</div>'+rows+'</div></div>';
     count++;
   }
   if(!html){
